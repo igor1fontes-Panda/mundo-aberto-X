@@ -143,3 +143,8 @@ StarNet is open source under the MIT License. Third-party components remain unde
 The MIT License covers the code only. The StarNet name, the logo, the station artwork and sprites, and the rest of the project's brand identity are owned by Andrew Sims and are not licensed with it — no trademark or other brand rights are granted, expressly or by implication.
 
 MIT means you may fork, modify, and redistribute the code, including commercially. What you may not do is ship it as StarNet: forks and derivatives must use their own name, logo, and artwork, and must not present themselves as this project or as endorsed by it.
+
+
+## Estado de validação — auditoria FONTES AI (30/11/2026)
+
+O repositório contém uma aplicação React/Vite com Three.js e componentes de simulação local. A última validação completa de CI identificada nesta auditoria é de 29/09/2026; não foi localizada uma execução recente equivalente para certificar o estado actual. O deployment Vercel consultado estava `READY`, mas é antigo e esse estado não substitui testes funcionais. As funcionalidades descritas acima devem ser distinguidas entre código presente, comportamento testado e operação publicada.
