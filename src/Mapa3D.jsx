@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import Minimapa from './Minimapa.jsx';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -228,11 +229,11 @@ const COR_DUSK_SKY = new THREE.Color('#c2743f');
 const COR_LAMP_ON = new THREE.Color('#ffd27a');
 const COR_LAMP_OFF = new THREE.Color('#4a4536');
 
-export default function Mapa3D({ m, CFG, dim, jogador, selecionadoId, alvoFauna, onMover, onSelecionar, onFauna }) {
+export default function Mapa3D({ m, CFG, dim, jogador, selecionadoId, alvoFauna, onMover, onSelecionar, onFauna, onFallback }) {
   const mountRef = useRef(null);
   const threeRef = useRef(null);
   const cbRef = useRef({});
-  cbRef.current = { m, CFG, dim, jogador, selecionadoId, alvoFauna, onMover, onSelecionar, onFauna };
+  cbRef.current = { m, CFG, dim, jogador, selecionadoId, alvoFauna, onMover, onSelecionar, onFauna, onFallback };
   const [seguir, setSeguir] = useState(false);
   const [tiltNome, setTiltNome] = useState('3D');
   const seguirRef = useRef(false);
@@ -247,11 +248,15 @@ export default function Mapa3D({ m, CFG, dim, jogador, selecionadoId, alvoFauna,
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     } catch (e) {
       setWebglErro(true);
+      cbRef.current.onFallback?.(true);
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const lowCapacity = (navigator.deviceMemory && navigator.deviceMemory <= 4)
+      || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+      || window.matchMedia('(pointer: coarse)').matches;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowCapacity ? 1 : 2));
     renderer.setClearColor(0x0b1026, 1);
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !lowCapacity;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -276,6 +281,7 @@ export default function Mapa3D({ m, CFG, dim, jogador, selecionadoId, alvoFauna,
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(new THREE.Vector2(800, 420), 0.45, 0.7, 0.82);
+    bloomPass.enabled = !lowCapacity;
     composer.addPass(bloomPass);
 
     const terrainGroup = new THREE.Group();
@@ -2125,7 +2131,7 @@ export default function Mapa3D({ m, CFG, dim, jogador, selecionadoId, alvoFauna,
 
   return (
     <div className="relative rounded-2xl border border-slate-800 overflow-hidden"
-      style={{ height: 440, touchAction: 'none', background: '#0b1026' }}>
+      style={{ height: 'clamp(300px, 62dvh, 560px)', touchAction: 'none', background: '#0b1026' }}>
       <style>{`
         @keyframes mu-gauntlet-pulse { 0%,100% { opacity:.25 } 50% { opacity:.8 } }
       `}</style>
@@ -2157,8 +2163,23 @@ export default function Mapa3D({ m, CFG, dim, jogador, selecionadoId, alvoFauna,
         </div>
       )}
       {webglErro && (
-        <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-500 text-center p-4">
-          WebGL indisponível neste browser — o mundo continua vivo nos painéis.
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-3" role="region" aria-label="Mapa alternativo do mundo">
+          <div className="flex w-full max-w-4xl items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-black uppercase tracking-widest text-cyan-300">Vista estratégica</p>
+              <p className="text-[10px] text-slate-400">{jogador ? 'Modo 2D leve · toca no mapa para mover' : 'Modo 2D leve · cria o teu avatar para explorar'}</p>
+            </div>
+            <span className="rounded-full border border-amber-400/30 px-2 py-1 text-[10px] font-bold text-amber-200">WebGL indisponível</span>
+          </div>
+          <div className="w-full max-w-4xl overflow-hidden rounded-xl border border-slate-700" style={{ height: 'min(58dvh, 390px)' }}>
+            <Minimapa
+              m={m} CFG={CFG} dim={dim} jogador={jogador}
+              onNavegar={(x, y) => { if (jogador) onMover(x, y, false); }}
+              width={Math.max(280, Math.min(896, window.innerWidth - 40))}
+              height={390}
+            />
+          </div>
+          <p className="text-center text-[10px] text-slate-500">O mundo continua a correr; personagens, territórios e construções permanecem visíveis.</p>
         </div>
       )}
     </div>

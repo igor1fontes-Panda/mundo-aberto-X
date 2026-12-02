@@ -112,6 +112,7 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [planoSelecionado, setPlanoSelecionado] = useState(null);
   const [alvoFauna, setAlvoFauna] = useState(null);
+  const [mapaFallback, setMapaFallback] = useState(false);
   const chatRef = useRef(null);
   const fileRef = useRef(null);
   const logRef = useRef(null);
@@ -393,14 +394,19 @@ export default function App() {
         const gp = pads && (pads[0] || Array.from(pads).find(pp => pp));
         if (!gp) return;
         const m2 = mundoRef.current;
-        const dz = v => (Math.abs(v) > 0.25 ? v : 0);
-        const vx = dz(gp.axes[0] || 0), vy = dz(gp.axes[1] || 0);
+        const pressed = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+        const dz = v => (Math.abs(v) > 0.22 ? v : 0);
+        const dpadX = (pressed(15) ? 1 : 0) - (pressed(14) ? 1 : 0);
+        const dpadY = (pressed(13) ? 1 : 0) - (pressed(12) ? 1 : 0);
+        let vx = dz(gp.axes[0] || 0) || dpadX;
+        let vy = dz(gp.axes[1] || 0) || dpadY;
+        const magnitude = Math.hypot(vx, vy);
+        if (magnitude > 1) { vx /= magnitude; vy /= magnitude; }
         if (m2.jogador && (vx || vy) && now - lastMove > 90) {
           lastMove = now;
           E.jogadorMover(m2, m2.jogador.x + vx * 14, m2.jogador.y + vy * 14);
           repintar();
         }
-        const pressed = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
         const just = i => pressed(i) && !prevButtons[i];
         if (just(0)) acaoPegar();
         if (just(1)) acaoAtacar();
@@ -437,6 +443,7 @@ export default function App() {
           <h1 className="text-sm sm:text-base font-black tracking-tight mr-2 min-w-0">
 
             <span style={{ color: CORES.ouro }}>🌍</span> MUNDO ABERTO <span style={{ color: CORES.acento }}>X</span>
+            <span className="ml-2 text-[9px] font-bold uppercase tracking-wider text-slate-400">Multiverso Vivo</span>
             <span className="ml-2 text-[10px] font-mono text-slate-500">tick {m.tickCount} · fib {FIB8}</span>
           </h1>
           <div className="flex items-center gap-1.5 flex-wrap ml-auto">
@@ -645,7 +652,10 @@ export default function App() {
                   m={m} CFG={CFG} dim={dim} jogador={jogador}
                   selecionadoId={selecionadoId} alvoFauna={alvoFauna}
                   onMover={moverMapa} onSelecionar={setSelecionadoId} onFauna={setAlvoFauna}
+                  onFallback={setMapaFallback}
                 />
+                {!mapaFallback && (
+                <>
                 {/* ===== MINIMAPA overlay (canto): dá acesso à vista estratégica ===== */}
                 {/* canto superior ESQUERDO: os botões de ação da câmara (+/−/📐/⟲/⟳/🎯) vivem à direita e nunca ficam tapados */}
                 <div className="absolute top-2 left-2 z-20 rounded-xl overflow-hidden shadow-2xl backdrop-blur"
@@ -666,6 +676,8 @@ export default function App() {
                     </div>
                   )}
                 </div>
+                </>
+                )}
               </div>
 
               {/* ===== HUD da missão ativa (v9.1): física ou de sociedade ===== */}
@@ -1296,7 +1308,7 @@ export default function App() {
               </LineChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-[10px] text-slate-600 mt-1">Mundo Aberto X — agentes AI autónomos em 3D, língua emergente Lume, LumeBrain gestor, Gauntlet de Fibonacci. Feito com Codebuff ✦</p>
+          <p className="text-[10px] text-slate-600 mt-1">Mundo Aberto X: Multiverso Vivo — jogo de estratégia e aventura 3D com agentes autónomos, língua Lume e Gauntlet de Fibonacci.</p>
         </div>
       </footer>
       )}
