@@ -112,6 +112,7 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [planoSelecionado, setPlanoSelecionado] = useState(null);
   const [alvoFauna, setAlvoFauna] = useState(null);
+  const [mapaFallback, setMapaFallback] = useState(false);
   const chatRef = useRef(null);
   const fileRef = useRef(null);
   const logRef = useRef(null);
@@ -393,14 +394,19 @@ export default function App() {
         const gp = pads && (pads[0] || Array.from(pads).find(pp => pp));
         if (!gp) return;
         const m2 = mundoRef.current;
-        const dz = v => (Math.abs(v) > 0.25 ? v : 0);
-        const vx = dz(gp.axes[0] || 0), vy = dz(gp.axes[1] || 0);
+        const pressed = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+        const dz = v => (Math.abs(v) > 0.22 ? v : 0);
+        const dpadX = (pressed(15) ? 1 : 0) - (pressed(14) ? 1 : 0);
+        const dpadY = (pressed(13) ? 1 : 0) - (pressed(12) ? 1 : 0);
+        let vx = dz(gp.axes[0] || 0) || dpadX;
+        let vy = dz(gp.axes[1] || 0) || dpadY;
+        const magnitude = Math.hypot(vx, vy);
+        if (magnitude > 1) { vx /= magnitude; vy /= magnitude; }
         if (m2.jogador && (vx || vy) && now - lastMove > 90) {
           lastMove = now;
           E.jogadorMover(m2, m2.jogador.x + vx * 14, m2.jogador.y + vy * 14);
           repintar();
         }
-        const pressed = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
         const just = i => pressed(i) && !prevButtons[i];
         if (just(0)) acaoPegar();
         if (just(1)) acaoAtacar();
@@ -437,6 +443,7 @@ export default function App() {
           <h1 className="text-sm sm:text-base font-black tracking-tight mr-2 min-w-0">
 
             <span style={{ color: CORES.ouro }}>🌍</span> MUNDO ABERTO <span style={{ color: CORES.acento }}>X</span>
+            <span className="ml-2 text-[9px] font-bold uppercase tracking-wider text-slate-400">Multiverso Vivo</span>
             <span className="ml-2 text-[10px] font-mono text-slate-500">tick {m.tickCount} · fib {FIB8}</span>
           </h1>
           <div className="flex items-center gap-1.5 flex-wrap ml-auto">
@@ -604,12 +611,51 @@ export default function App() {
 
           {tab === 'mundo' && vista === 'jogo' && (
             <div>
+              {jogador ? (
+                <section aria-label="Estado do Criador" className="rounded-2xl border p-3 mb-2" style={{ background: 'linear-gradient(110deg, rgba(8,47,73,0.78), rgba(15,23,42,0.92) 58%, rgba(49,46,129,0.35))', borderColor: '#164e63' }}>
+                  <div className="flex items-center justify-between gap-3 mb-2">
+                    <div className="min-w-0">
+                      <div className="text-[9px] font-black uppercase tracking-widest" style={{ color: CORES.acento }}>👑 HUD do Criador</div>
+                      <div className="text-sm font-black text-slate-100 truncate">{jogador.nome || 'Avatar do Criador'} <span className="text-[10px] font-medium text-slate-500">· tick {m.tickCount}</span></div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-[9px] uppercase tracking-widest text-slate-500">Moedas</div>
+                      <div className="text-sm font-black" style={{ color: CORES.ouro }}>🪙 {Math.floor(jogador.necessidades.dinheiro)}</div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-xl border border-white/5 bg-slate-950/40 px-2 py-1.5">
+                      <Bar label="Saúde" valor={jogador.necessidades.saude} cor={CORES.vida} />
+                    </div>
+                    <div className="rounded-xl border border-white/5 bg-slate-950/40 px-2 py-1.5">
+                      <Bar label="Fome" valor={jogador.necessidades.fome} cor={jogador.necessidades.fome > 65 ? CORES.perigo : CORES.ouro} />
+                    </div>
+                  </div>
+                  <button onClick={() => setVista('dashboard')} className="mt-2 rounded-lg border px-2.5 py-1.5 text-[10px] font-black transition-colors hover:bg-slate-800" style={{ borderColor: '#164e63', color: CORES.acento }}>
+                    📜 Abrir quadro de missões
+                  </button>
+                </section>
+              ) : (
+                <section aria-label="Começar a jogar" className="rounded-2xl border p-4 mb-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" style={{ background: 'linear-gradient(110deg, rgba(8,47,73,0.82), rgba(15,23,42,0.94) 65%, rgba(49,46,129,0.4))', borderColor: '#155e75' }}>
+                  <div className="min-w-0">
+                    <div className="text-[9px] font-black uppercase tracking-widest" style={{ color: CORES.acento }}>A tua aventura começa aqui</div>
+                    <h2 className="text-base font-black text-white mt-1">Entra no mundo. Muda a história.</h2>
+                    <p className="text-[11px] text-slate-400 mt-1">Explora o mapa 3D, conhece os habitantes e aceita missões para ganhar recompensas.</p>
+                  </div>
+                  <button onClick={entrarComoCriador} className="shrink-0 rounded-xl px-4 py-2.5 text-xs font-black text-slate-950 transition-transform hover:scale-105" style={{ background: `linear-gradient(135deg, ${CORES.ouro}, #f59e0b)` }}>
+                    👑 Criar o meu avatar
+                  </button>
+                </section>
+              )}
               <div className="relative">
                 <Mapa3D
                   m={m} CFG={CFG} dim={dim} jogador={jogador}
                   selecionadoId={selecionadoId} alvoFauna={alvoFauna}
                   onMover={moverMapa} onSelecionar={setSelecionadoId} onFauna={setAlvoFauna}
+                  onFallback={setMapaFallback}
                 />
+                {!mapaFallback && (
+                <>
                 {/* ===== MINIMAPA overlay (canto): dá acesso à vista estratégica ===== */}
                 {/* canto superior ESQUERDO: os botões de ação da câmara (+/−/📐/⟲/⟳/🎯) vivem à direita e nunca ficam tapados */}
                 <div className="absolute top-2 left-2 z-20 rounded-xl overflow-hidden shadow-2xl backdrop-blur"
@@ -630,6 +676,8 @@ export default function App() {
                     </div>
                   )}
                 </div>
+                </>
+                )}
               </div>
 
               {/* ===== HUD da missão ativa (v9.1): física ou de sociedade ===== */}
@@ -1091,11 +1139,20 @@ export default function App() {
                       <div className="h-full rounded-full transition-all duration-500" style={{ width: Math.min(100, (q.progresso / q.meta) * 100) + '%', background: q.pronta ? CORES.vida : CORES.acento }} />
                     </div>
                     <span className="text-[9px] font-mono text-slate-500">{q.progresso}/{q.meta}</span>
-                    {q.pronta && (
+                    {q.pronta ? (
                       <button onClick={() => concluirMissao(q.id)}
                         className="px-2 py-0.5 rounded-lg text-[10px] font-black" style={{ background: CORES.vida, color: '#052e16' }}>
-                        Recolher
+                        Recolher · {q.recompensa}🪙
                       </button>
+                    ) : q.aceite ? (
+                      <span className="px-2 py-0.5 rounded-lg text-[9px] font-bold" style={{ background: '#164e63', color: '#a5f3fc' }}>EM CURSO</span>
+                    ) : jogador ? (
+                      <button onClick={() => aceitarMissao(q.id)}
+                        className="px-2 py-0.5 rounded-lg text-[10px] font-black transition-transform hover:scale-105" style={{ background: 'linear-gradient(135deg, #0891b2, #2563eb)', color: '#fff' }}>
+                        Aceitar missão
+                      </button>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-lg text-[9px] font-bold text-slate-500">ENTRA NO MUNDO</span>
                     )}
                   </div>
                 </div>
@@ -1251,7 +1308,7 @@ export default function App() {
               </LineChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-[10px] text-slate-600 mt-1">Mundo Aberto X — agentes AI autónomos em 3D, língua emergente Lume, LumeBrain gestor, Gauntlet de Fibonacci. Feito com Codebuff ✦</p>
+          <p className="text-[10px] text-slate-600 mt-1">Mundo Aberto X: Multiverso Vivo — jogo de estratégia e aventura 3D com agentes autónomos, língua Lume e Gauntlet de Fibonacci.</p>
         </div>
       </footer>
       )}
